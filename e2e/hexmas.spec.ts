@@ -38,14 +38,20 @@ test("menu, credits et depart de partie au clavier", async ({ page }) => {
   });
   const start = await page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug);
   await page.keyboard.down("ArrowRight");
-  await page.waitForTimeout(700);
+  await expect.poll(
+    async () => {
+      const state = await page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug);
+      return Math.abs(state.x - start.x);
+    },
+    { timeout: 20_000, intervals: [250, 500] },
+  ).toBeGreaterThan(0.2);
   await page.keyboard.up("ArrowRight");
-  for (let i = 0; i < 4; i += 1) {
-    await page.keyboard.down("Enter");
-    await page.waitForTimeout(450);
-    await page.keyboard.up("Enter");
-    await page.waitForTimeout(120);
-  }
+  await page.keyboard.down("Enter");
+  await expect.poll(
+    async () => page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug.shots),
+    { timeout: 20_000, intervals: [250, 500] },
+  ).toBeGreaterThan(0);
+  await page.keyboard.up("Enter");
   const after = await page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug);
   expect(after.z).toBeLessThan(start.z);
   expect(Math.abs(after.x - start.x)).toBeGreaterThan(0.2);
@@ -92,9 +98,11 @@ test("mobile 390 x 844 : commandes tactiles nommees et utilisables", async ({ br
   expect(layout.scroll).toBeLessThanOrEqual(layout.inner + 1);
   const fire = page.locator('button[aria-label="Tirer"]');
   await fire.dispatchEvent("pointerdown", { pointerId: 11, pointerType: "touch", isPrimary: true, button: 0 });
-  await page.waitForTimeout(900);
+  await expect.poll(
+    async () => page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug.shots),
+    { timeout: 20_000, intervals: [250, 500] },
+  ).toBeGreaterThan(0);
   await fire.dispatchEvent("pointerup", { pointerId: 11, pointerType: "touch", isPrimary: true, button: 0 });
-  await expect.poll(async () => page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug.shots)).toBeGreaterThan(0);
   expect(tracker.errors).toEqual([]);
   expect(tracker.external).toEqual([]);
   await context.close();

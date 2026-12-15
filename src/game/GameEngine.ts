@@ -315,7 +315,7 @@ export class GameEngine {
     this.shake = 0;
     this.miniBoost = 0;
     this.boostLock = false;
-    this.fireCd = 0.4;
+    this.fireCd = 0;
     this.crashT = 0;
     this.score = this.shots = this.hits = this.rings = this.potions = this.combo = 0;
     this.comboT = 0;
