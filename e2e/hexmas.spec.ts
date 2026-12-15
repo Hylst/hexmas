@@ -1,0 +1,129 @@
+import { expect, test } from "@playwright/test";
+
+type DebugState = {
+  state: string;
+  x: number;
+  y: number;
+  z: number;
+  hp: number;
+  hearts: number;
+  shots: number;
+  muted: boolean;
+};
+
+async function trackErrors(page: import("@playwright/test").Page) {
+  const errors: string[] = [];
+  const external: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("request", (request) => {
+    const url = request.url();
+    if (/^https?:/i.test(url) && !url.startsWith("http://127.0.0.1:4173/")) external.push(url);
+  });
+  return { errors, external };
+}
+
+test("menu, credits et depart de partie au clavier", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./?debug");
+  await expect(page.getByRole("heading", { name: "HEXMAS" })).toBeVisible();
+  await expect(page.getByText("Geoffroy Streit (Hylst)")).toBeVisible();
+  await expect(page.getByText("Prototype 100 % vibe codé")).toBeVisible();
+  await page.getByRole("button", { name: "ENVOLER" }).click();
+  await page.waitForFunction(() => {
+    const api = (window as unknown as { __hexmas?: { debug: DebugState } }).__hexmas;
+    return api?.debug.state === "playing";
+  });
+  const start = await page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(700);
+  await page.keyboard.up("ArrowRight");
+  for (let i = 0; i < 4; i += 1) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(450);
+    await page.keyboard.up("Enter");
+    await page.waitForTimeout(120);
+  }
+  const after = await page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug);
+  expect(after.z).toBeLessThan(start.z);
+  expect(Math.abs(after.x - start.x)).toBeGreaterThan(0.2);
+  expect(after.shots).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Mettre en pause" }).click();
+  await expect(page.getByRole("heading", { name: "PAUSE" })).toBeVisible();
+  await page.getByRole("button", { name: "Reprendre" }).click();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug.state)).toBe("playing");
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
+test("mobile 390 x 844 : commandes tactiles nommees et utilisables", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const tracker = await trackErrors(page);
+  await page.goto("./?debug");
+  await page.getByRole("button", { name: "ENVOLER" }).tap();
+  await page.waitForFunction(() => (window as unknown as { __hexmas?: { debug: DebugState } }).__hexmas?.debug.state === "playing");
+  const controls = await page.evaluate(() => {
+    const names = ["Monter", "Aller a gauche", "Aller a droite", "Descendre", "Tirer", "Boost magique"];
+    return names.map((name) => {
+      const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+      if (!button) return { name, found: false, width: 0, height: 0 };
+      const box = button.getBoundingClientRect();
+      return { name, found: true, width: box.width, height: box.height };
+    });
+  });
+  for (const control of controls) {
+    expect(control.found).toBe(true);
+    expect(control.width).toBeGreaterThanOrEqual(44);
+    expect(control.height).toBeGreaterThanOrEqual(44);
+  }
+  const layout = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(layout.scroll).toBeLessThanOrEqual(layout.inner + 1);
+  const fire = page.locator('button[aria-label="Tirer"]');
+  await fire.dispatchEvent("pointerdown", { pointerId: 11, pointerType: "touch", isPrimary: true, button: 0 });
+  await page.waitForTimeout(900);
+  await fire.dispatchEvent("pointerup", { pointerId: 11, pointerType: "touch", isPrimary: true, button: 0 });
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __hexmas: { debug: DebugState } }).__hexmas.debug.shots)).toBeGreaterThan(0);
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+  await context.close();
+});
+
+test("mobile 320 x 568 : menu et partie sans debordement horizontal", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const tracker = await trackErrors(page);
+  await page.goto("./?debug");
+  const menuLayout = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(menuLayout.scroll).toBeLessThanOrEqual(menuLayout.inner + 1);
+  await page.getByRole("button", { name: "ENVOLER" }).tap();
+  await page.waitForFunction(() => (window as unknown as { __hexmas?: { debug: DebugState } }).__hexmas?.debug.state === "playing");
+  const gameLayout = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(gameLayout.scroll).toBeLessThanOrEqual(gameLayout.inner + 1);
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+  await context.close();
+});

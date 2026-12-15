@@ -1,0 +1,15 @@
+/* Polices auto-hebergees, sous-ensemble latin. */
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("./cinzel-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./plus-jakarta-sans-normal.woff2") format("woff2");
+}
