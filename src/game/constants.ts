@@ -12,11 +12,96 @@ export const FIELD = { x: 26, yMin: 2.4, yMax: 27 } as const;
 export const CORRIDOR = { w: 7.5, h: 6.5 } as const; // couloir toujours libre (garantit un passage)
 export const PLAYER_RADIUS = 1.35;
 
-export const SANTA_MAX_HP = 100;
+export const SANTA_MAX_HP = 400;
 export const SPELL_DAMAGE = 5;
 export const FIRE_COOLDOWN = 0.35;
 export const MAX_HEARTS = 3;
 export const MAX_MANA = 100;
+
+export type DifficultyId = "lutin" | "sorciere" | "tempete";
+
+export interface DifficultyDef {
+  id: DifficultyId;
+  label: string;
+  description: string;
+  maxHp: number;
+  attackIntervalMult: number;
+  jukeChance: number;
+  jukeCdMult: number;
+}
+
+export const DIFFICULTY_ORDER: DifficultyId[] = ["lutin", "sorciere", "tempete"];
+export const DEFAULT_DIFFICULTY: DifficultyId = "sorciere";
+
+export const DIFFICULTIES: Record<DifficultyId, DifficultyDef> = {
+  lutin: {
+    id: "lutin",
+    label: "Lutin",
+    description: "Cadeaux espacés, esquive molle",
+    maxHp: 300,
+    attackIntervalMult: 1.35,
+    jukeChance: 0.4,
+    jukeCdMult: 1.25,
+  },
+  sorciere: {
+    id: "sorciere",
+    label: "Sorcière",
+    description: "La poursuite de référence",
+    maxHp: 400,
+    attackIntervalMult: 1,
+    jukeChance: 0.6,
+    jukeCdMult: 1,
+  },
+  tempete: {
+    id: "tempete",
+    label: "Tempête",
+    description: "Cadeaux rapides, esquive vive",
+    maxHp: 520,
+    attackIntervalMult: 0.75,
+    jukeChance: 0.8,
+    jukeCdMult: 0.8,
+  },
+};
+
+export interface QuartierDef {
+  label: string;
+  attackLabel: string;
+  giftInterval: number;
+}
+
+export const QUARTIERS: QuartierDef[] = [
+  { label: "Ville", attackLabel: "Cadeaux piégés", giftInterval: 4.0 },
+  { label: "Forêt", attackLabel: "Cadeaux et esquive", giftInterval: 3.3 },
+  { label: "Montagne", attackLabel: "Ondes de glace", giftInterval: 2.8 },
+  { label: "Lac", attackLabel: "Tempête de clochettes", giftInterval: 2.3 },
+];
+
+const clampQuartier = (quartier: number) => Math.min(3, Math.max(0, Math.floor(quartier)));
+
+export function hpFloor(maxHp: number, quartier: number): number {
+  const q = clampQuartier(quartier);
+  return Math.ceil((maxHp * (3 - q)) / 4);
+}
+
+export function giftIntervalFor(quartier: number, difficulty: DifficultyDef): number {
+  return QUARTIERS[clampQuartier(quartier)].giftInterval * difficulty.attackIntervalMult;
+}
+
+export function ringPatternFor(quartier: number, difficulty: DifficultyDef): { period: number; count: number } | null {
+  const q = clampQuartier(quartier);
+  if (q === 2) return { period: 7 * difficulty.attackIntervalMult, count: 1 };
+  if (q === 3) return { period: 6 * difficulty.attackIntervalMult, count: 3 };
+  return null;
+}
+
+export function jukeChanceFor(quartier: number, difficulty: DifficultyDef): number {
+  return Math.min(0.9, difficulty.jukeChance + 0.05 * clampQuartier(quartier));
+}
+
+export function jukeCooldownFor(quartier: number, difficulty: DifficultyDef): number {
+  const q = clampQuartier(quartier);
+  return (1.5 + (0.85 - 1.5) * (q / 3)) * difficulty.jukeCdMult;
+}
 
 export const PALETTE = {
   night: 0x0a0e1a,
