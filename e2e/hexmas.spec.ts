@@ -208,6 +208,7 @@ test("difficulte choisie, persistee et record par difficulte", async ({ browser 
 });
 
 test("plancher de la ville, deblocage en foret et victoire au lac", async ({ page }) => {
+  test.slow();
   const tracker = await trackErrors(page);
   await page.goto("./?debug");
   await page.getByRole("button", { name: "ENVOLER" }).click();
@@ -248,7 +249,8 @@ test("plancher de la ville, deblocage en foret et victoire au lac", async ({ pag
     const api = window.__hexmas!;
     for (let i = 0; i < 25; i++) api.debugHit();
   });
-  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.state), { timeout: 15_000 }).toBe("victory");
+  // L'animation de chute dure 3 s de jeu, plafonnee a 50 ms par image : sous WebGL logiciel CI, compter plusieurs dizaines de secondes.
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.state), { timeout: 45_000 }).toBe("victory");
   expect(tracker.errors).toEqual([]);
   expect(tracker.external).toEqual([]);
 });
