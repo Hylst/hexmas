@@ -12,7 +12,6 @@ export const FIELD = { x: 26, yMin: 2.4, yMax: 27 } as const;
 export const CORRIDOR = { w: 7.5, h: 6.5 } as const; // couloir toujours libre (garantit un passage)
 export const PLAYER_RADIUS = 1.35;
 
-export const SANTA_MAX_HP = 400;
 export const SPELL_DAMAGE = 5;
 export const FIRE_COOLDOWN = 0.35;
 export const MAX_HEARTS = 3;

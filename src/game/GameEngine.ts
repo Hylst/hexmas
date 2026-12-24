@@ -2,14 +2,15 @@ import * as THREE from "three";
 import { AudioSynthesizer } from "./AudioSynthesizer";
 import { BiomeGenerator } from "./BiomeGenerator";
 import {
-  BASE_SPEED, BIOMES, BOOST_FACTOR, FIELD, FIRE_COOLDOWN, FOV_BASE, FOV_BOOST, MAX_HEARTS, MAX_MANA, PLAYER_RADIUS, TRACK_LENGTH, pathX, pathY,
+  BASE_SPEED, BIOMES, BOOST_FACTOR, DIFFICULTIES, FIELD, FIRE_COOLDOWN, FOV_BASE, FOV_BOOST, MAX_HEARTS, MAX_MANA, PLAYER_RADIUS, TRACK_LENGTH,
+  biomeIndexAt, pathX, pathY, type DifficultyId,
 } from "./constants";
 import { ParticleSystem } from "./ParticleSystem";
 import { InputState, PlayerWitch } from "./PlayerWitch";
 import { ProjectileManager } from "./ProjectileManager";
 import { SantaTarget } from "./SantaTarget";
 import { SkyEnvironment } from "./SkyEnvironment";
-import { readBestScore, writeBestScore } from "./save";
+import { readSave, recordScore, writeSave, type SaveState } from "./save";
 import { EndStats, TouchAction, UIManager } from "./UIManager";
 import { clamp, damp } from "./utils";
 
@@ -35,6 +36,10 @@ export class GameEngine {
   private time = 0;
   private disposed = false;
   private seed = 1;
+  private save: SaveState = readSave();
+  private difficulty: DifficultyId = this.save.difficulte;
+  private quartier = 0;
+  private blockedToastQuartier = -1;
 
   private input: InputState = { left: false, right: false, up: false, down: false, mx: 0, my: 0, mouseActive: false };
   private emptyInput: InputState = { left: false, right: false, up: false, down: false, mx: 0, my: 0, mouseActive: false };
@@ -99,6 +104,15 @@ export class GameEngine {
         this.particles.burst(true, pos.x, pos.y, pos.z + 4, 30, { c0: 0xffffff, c1: 0xffd700, speed: 16, life: 0.6, size: 1.4, size1: 0.1, drag: 2 });
         this.particles.burst(true, pos.x, pos.y, pos.z + 4, 16, { c0: 0xff5a3a, c1: 0xff2a2a, speed: 10, life: 0.5, size: 1.8, size1: 0.1, drag: 2 });
       },
+      onBlocked: (pos) => {
+        this.particles.burst(true, pos.x, pos.y, pos.z + 4, 12, { c0: 0xffffff, c1: 0x9be7ff, speed: 8, life: 0.4, size: 1.2, size1: 0.1, drag: 2 });
+        this.audio.playClick();
+        if (this.state === "playing" && this.quartier < 3 && this.blockedToastQuartier !== this.quartier) {
+          this.blockedToastQuartier = this.quartier;
+          const next = ["la forêt", "la montagne", "le lac"][this.quartier];
+          this.ui.toast(`Le traîneau file vers ${next} !`, "alert");
+        }
+      },
       onDefeated: (pos) => {
         this.particles.burst(true, pos.x, pos.y, pos.z + 3, 120, { c0: 0x9dff7a, c1: 0x0b7a22, speed: 34, life: 1.4, size: 2.6, size1: 0.2, drag: 1.6 });
         this.particles.burst(true, pos.x, pos.y, pos.z + 3, 60, { c0: 0xffd700, c1: 0xff2a2a, speed: 26, life: 1.2, size: 2, size1: 0.1, drag: 1.8 });
@@ -107,9 +121,15 @@ export class GameEngine {
         this.audio.playExplosion();
         this.victory();
       },
-      onPhase: (ph) => {
-        this.ui.toast(ph === 2 ? "⚠ ONDES DE GLACE !" : "⚠ TEMPÊTE DE CLOCHETTES !", "alert");
-        this.audio.playWarning();
+      onQuartier: (quartier) => {
+        if (this.state !== "playing") return;
+        if (quartier === 2) {
+          this.ui.toast("⚠ ONDES DE GLACE !", "alert");
+          this.audio.playWarning();
+        } else if (quartier === 3) {
+          this.ui.toast("⚠ TEMPÊTE DE CLOCHETTES !", "alert");
+          this.audio.playWarning();
+        }
       },
     });
 
@@ -190,10 +210,12 @@ export class GameEngine {
         this.audio.setMuted(!this.audio.muted);
         this.ui.setMuted(this.audio.muted);
       },
+      difficulty: (id) => this.setDifficulty(id),
       touch: (action, pressed) => this.setTouch(action, pressed),
     };
 
     this.resetWorld(1);
+    this.ui.setMenuMeta(this.difficulty, this.save.records[this.difficulty]);
     if (new URLSearchParams(window.location.search).has("debug")) (window as unknown as { __hexmas: GameEngine }).__hexmas = this;
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -309,6 +331,7 @@ export class GameEngine {
     this.seed = seed;
     this.biomes.reset(seed);
     this.player.reset();
+    this.santa.configure(DIFFICULTIES[this.difficulty]);
     this.santa.reset();
     this.projectiles.reset();
     this.particles.clear();
@@ -318,6 +341,8 @@ export class GameEngine {
     this.boostLock = false;
     this.fireCd = 0;
     this.crashT = 0;
+    this.quartier = 0;
+    this.blockedToastQuartier = -1;
     this.score = this.shots = this.hits = this.rings = this.potions = this.combo = 0;
     this.comboT = 0;
     this.playTime = 0;
@@ -331,12 +356,37 @@ export class GameEngine {
     this.updateCamera(0, true);
   }
 
+  private setDifficulty(id: DifficultyId) {
+    if (this.state !== "menu" || id === this.difficulty) return;
+    this.difficulty = id;
+    this.save = writeSave({ ...this.save, difficulte: id });
+    this.resetWorld(1);
+    this.ui.setMenuMeta(id, this.save.records[id]);
+  }
+
   startGame() {
     this.audio.init();
     this.audio.playClick();
     this.resetWorld((Math.random() * 1e6) | 0);
     this.state = "playing";
-    this.ui.updateHud({ santaHp: 100, hearts: MAX_HEARTS, mana: MAX_MANA, score: 0, combo: 0, progress: 0, biome: 0, phase: 1, time: 0, locked: false, muted: this.audio.muted });
+    const maxHp = DIFFICULTIES[this.difficulty].maxHp;
+    this.ui.updateHud({
+      santaHp: maxHp,
+      santaMaxHp: maxHp,
+      hearts: MAX_HEARTS,
+      mana: MAX_MANA,
+      score: 0,
+      combo: 0,
+      progress: 0,
+      biome: 0,
+      quartier: 0,
+      quartierLocked: false,
+      difficulty: this.difficulty,
+      best: this.save.records[this.difficulty],
+      time: 0,
+      locked: false,
+      muted: this.audio.muted,
+    });
     this.ui.setScreen("playing");
     this.ui.flashFade();
     this.ui.toast(BIOMES[0].name, "biome");
@@ -391,10 +441,9 @@ export class GameEngine {
     const accuracy = this.shots > 0 ? Math.round((this.hits / this.shots) * 100) : 0;
     let score = this.score;
     if (win) score += this.player.hearts * 500 + Math.max(0, Math.round(180 - this.playTime)) * 10;
-    let best = readBestScore();
-    const newBest = score > best;
-    if (newBest) best = writeBestScore(score);
-    return { time: this.playTime, accuracy, score, hits: this.hits, shots: this.shots, rings: this.rings, potions: this.potions, hearts: this.player.hearts, best, newBest, reason };
+    const result = recordScore(this.difficulty, score);
+    this.save = result.state;
+    return { time: this.playTime, accuracy, score, hits: this.hits, shots: this.shots, rings: this.rings, potions: this.potions, hearts: this.player.hearts, best: result.best, newBest: result.newBest, reason };
   }
 
   private victory() {
@@ -490,6 +539,13 @@ export class GameEngine {
         (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3 - 0.5, 3 + Math.random() * 5,
         0.5 + Math.random() * 0.4, boosting ? 0.8 : 0.55, 0.04, boosting ? 0xe8b0ff : 0x39ff14, boosting ? 0xb026ff : 0x1a9a0a, 0, 0.8, 0.95,
       );
+    }
+
+    // --- quartier courant (un par biome) ---
+    const quartier = biomeIndexAt(p.position.z);
+    if (quartier !== this.quartier) {
+      this.quartier = quartier;
+      this.santa.setQuartier(quartier);
     }
 
     // --- Père Noël ---
@@ -603,19 +659,22 @@ export class GameEngine {
       this.ui.setCrosshair(0, 0, false, false, 0);
       this.ui.setLockMark(0, 0, false, false, "");
     }
-    const phase = this.santa.hp <= 25 ? 3 : this.santa.hp <= 50 ? 2 : 1;
     this.ui.updateHud({
       santaHp: this.santa.hp,
+      santaMaxHp: this.santa.maxHp,
       hearts: p.hearts,
       mana: p.mana,
       boosting: this.boosting,
       boostLocked: this.boostLock,
       progress: clamp(this.sky.progress, 0, 1),
       biome: this.sky.dominantBiome,
+      quartier: this.quartier,
+      quartierLocked: this.santa.hp <= this.santa.hpFloor,
+      difficulty: this.difficulty,
+      best: this.save.records[this.difficulty],
       score: this.score,
       combo: this.combo,
       speedRatio,
-      phase,
       time: this.playTime,
       locked: this.lastLocked,
     });
@@ -651,14 +710,14 @@ export class GameEngine {
     this.updateCamera(0, true);
   }
   debugSantaHp(hp: number) {
-    this.santa.hp = hp;
+    this.santa.hp = Math.min(this.santa.maxHp, Math.max(this.santa.hpFloor, Math.round(hp)));
   }
   debugDamage() {
     this.player.invuln = 0;
     this.damage();
   }
   debugHit() {
-    this.santa.hit();
+    return this.santa.hit();
   }
 
   /** Utile pour les tests / le débogage. */
@@ -670,9 +729,14 @@ export class GameEngine {
       z: this.player.position.z,
       speed: this.speed,
       hp: this.santa.hp,
+      maxHp: this.santa.maxHp,
+      hpFloor: this.santa.hpFloor,
+      quartier: this.quartier,
+      difficulty: this.difficulty,
       hearts: this.player.hearts,
       shots: this.shots,
       hitCount: this.hits,
+      score: this.score,
       keyFire: this.keyFire,
       touchFire: this.touch.fire,
       fireCd: this.fireCd,

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EndScreen, Hud, MainMenu, PauseMenu } from "./components/GameUI";
 import { GameEngine } from "./game/GameEngine";
-import { readBestScore } from "./game/save";
 import { UIManager } from "./game/UIManager";
 import "./game.css";
 
@@ -26,16 +25,14 @@ export default function App() {
     };
   }, [ui]);
 
-  const best = readBestScore();
-
   const inGame = hud.screen === "playing" || hud.screen === "paused";
   return (
     <div className="hx-root" data-screen={hud.screen}>
       <div ref={mountRef} className="hx-canvas" />
       <div className="hx-ui">
         {inGame && <Hud ui={ui} hud={hud} />}
-        {hud.screen === "menu" && <MainMenu ui={ui} best={best} />}
-        {hud.screen === "paused" && <PauseMenu ui={ui} />}
+        {hud.screen === "menu" && <MainMenu ui={ui} hud={hud} />}
+        {hud.screen === "paused" && <PauseMenu ui={ui} hud={hud} />}
         {(hud.screen === "victory" || hud.screen === "defeat") && <EndScreen ui={ui} hud={hud} />}
         {hud.fadeId > 0 && <div key={`f${hud.fadeId}`} className="hx-fade" />}
       </div>

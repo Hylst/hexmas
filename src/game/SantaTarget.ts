@@ -1,8 +1,22 @@
 import * as THREE from "three";
-import { BASE_SPEED, FIELD, SANTA_MAX_HP, SPELL_DAMAGE, pathX, pathY } from "./constants";
+import {
+  BASE_SPEED,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTIES,
+  FIELD,
+  SPELL_DAMAGE,
+  giftIntervalFor,
+  hpFloor as computeHpFloor,
+  jukeChanceFor,
+  jukeCooldownFor,
+  pathX,
+  pathY,
+  ringPatternFor,
+  type DifficultyDef,
+} from "./constants";
 import type { ParticleSystem } from "./ParticleSystem";
 import { glowMaterial } from "./glow";
-import { Rng, clamp, damp, lerp, makeLimb } from "./utils";
+import { Rng, clamp, damp, makeLimb } from "./utils";
 
 export interface SantaContext {
   playerX: number;
@@ -20,8 +34,9 @@ export interface SantaEvents {
   onThrowGift: (pos: THREE.Vector3) => void;
   onIceRing: (pos: THREE.Vector3, index: number, total: number) => void;
   onHit: (pos: THREE.Vector3) => void;
+  onBlocked: (pos: THREE.Vector3) => void;
   onDefeated: (pos: THREE.Vector3) => void;
-  onPhase: (phase: number) => void;
+  onQuartier: (quartier: number) => void;
 }
 
 interface Deer {
@@ -38,7 +53,11 @@ export class SantaTarget {
   private model = new THREE.Group();
   readonly hitCenter = new THREE.Vector3();
   readonly hitRadius = 7;
-  hp = SANTA_MAX_HP;
+  difficulty: DifficultyDef = DIFFICULTIES[DEFAULT_DIFFICULTY];
+  maxHp = this.difficulty.maxHp;
+  hp = this.maxHp;
+  quartier = 0;
+  hpFloor = computeHpFloor(this.maxHp, 0);
   dist = 62;
   dying = false;
   dead = false;
@@ -64,7 +83,6 @@ export class SantaTarget {
   private ringTimer = 0;
   private ringTotal = 1;
   private deathT = 0;
-  private phase = 1;
   private rng = new Rng(1234);
   private sack!: THREE.Mesh;
   private nose!: THREE.Mesh;
@@ -274,8 +292,31 @@ export class SantaTarget {
     this.model.add(makeLimb(new THREE.Vector3(3.4, 1.6, -10.4), new THREE.Vector3(0.4, 1.6, -14.4), 0.04, 0.04, reinMat, 4));
   }
 
+  configure(difficulty: DifficultyDef) {
+    this.difficulty = difficulty;
+    this.maxHp = difficulty.maxHp;
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.hpFloor = computeHpFloor(this.maxHp, this.quartier);
+  }
+
+  setQuartier(quartier: number) {
+    const q = Math.min(3, Math.max(0, Math.floor(quartier)));
+    if (q === this.quartier) return;
+    this.quartier = q;
+    this.hpFloor = computeHpFloor(this.maxHp, q);
+    if (!this.first && !this.dying) {
+      this.ev.onQuartier(q);
+      if (q >= 2) {
+        this.nextRing = Math.min(this.nextRing, 2.2);
+        this.ringQueue = 0;
+      }
+    }
+  }
+
   reset() {
-    this.hp = SANTA_MAX_HP;
+    this.hp = this.maxHp;
+    this.quartier = 0;
+    this.hpFloor = computeHpFloor(this.maxHp, 0);
     this.dist = 62;
     this.dying = false;
     this.dead = false;
@@ -285,7 +326,6 @@ export class SantaTarget {
     this.nextGift = 7;
     this.nextRing = 5;
     this.ringQueue = 0;
-    this.phase = 1;
     this.first = true;
     this.slowTimer = 0;
     this.warn = 0;
@@ -296,26 +336,26 @@ export class SantaTarget {
   }
 
   get hpFrac() {
-    return this.hp / SANTA_MAX_HP;
+    return this.hp / this.maxHp;
   }
 
-  /** Touché par un sort : -5 PV, flash lumineux, fuite ralentie. */
-  hit() {
-    if (this.dying) return;
-    this.hp = Math.max(0, this.hp - SPELL_DAMAGE);
+  /** Touché par un sort : -5 PV, flash lumineux, fuite ralentie. Un tir au plancher est absorbe. */
+  hit(): boolean {
+    if (this.dying) return false;
+    const next = Math.max(this.hp - SPELL_DAMAGE, this.hpFloor);
+    if (next >= this.hp) {
+      this.ev.onBlocked(this.hitCenter);
+      return false;
+    }
+    this.hp = next;
     this.flash = 1;
     this.slowTimer = 1.3;
     this.ev.onHit(this.hitCenter);
-    const ph = this.hp <= 25 ? 3 : this.hp <= 50 ? 2 : 1;
-    if (ph !== this.phase) {
-      this.phase = ph;
-      this.ev.onPhase(ph);
-      if (ph >= 2) this.nextRing = Math.min(this.nextRing, 2.2);
-    }
     if (this.hp <= 0) {
       this.dying = true;
       this.deathT = 0;
     }
+    return true;
   }
 
   update(dt: number, c: SantaContext) {
@@ -345,12 +385,12 @@ export class SantaTarget {
 
     // esquive réactive face aux sorts qui arrivent
     this.jukeCd -= dt;
-    if (c.threat && this.jukeCd <= 0 && !this.dying && c.combat && this.rng.chance(0.6)) {
+    if (c.threat && this.jukeCd <= 0 && !this.dying && c.combat && this.rng.chance(jukeChanceFor(this.quartier, this.difficulty))) {
       const sx = c.threat.x === 0 ? this.rng.sign() : -Math.sign(c.threat.x);
       const sy = c.threat.y === 0 ? this.rng.sign() : -Math.sign(c.threat.y);
       this.jvx += sx * this.rng.range(16, 24);
       this.jvy += sy * this.rng.range(7, 12);
-      this.jukeCd = lerp(1.5, 0.85, 1 - hpf);
+      this.jukeCd = jukeCooldownFor(this.quartier, this.difficulty);
     }
     this.jvx += (-this.jx * 8 - this.jvx * 3.4) * dt;
     this.jvy += (-this.jy * 8 - this.jvy * 3.4) * dt;
@@ -442,15 +482,16 @@ export class SantaTarget {
       if (this.nextGift < 0.5) this.warn = Math.max(this.warn, 0.12);
       if (this.nextGift <= 0) {
         this.ev.onThrowGift(this.tmp.set(x, y + 2, z + 9));
-        this.nextGift = lerp(4.0, 1.9, 1 - hpf) + Math.random() * 1.1;
+        this.nextGift = giftIntervalFor(this.quartier, this.difficulty) + Math.random() * 1.1;
       }
-      if (this.phase >= 2) {
+      const ring = ringPatternFor(this.quartier, this.difficulty);
+      if (ring) {
         this.nextRing -= dt;
         if (this.nextRing <= 0 && this.ringQueue === 0) {
-          this.ringTotal = this.phase >= 3 ? 3 : 1;
+          this.ringTotal = ring.count;
           this.ringQueue = this.ringTotal;
           this.ringTimer = 0;
-          this.nextRing = this.phase >= 3 ? 6 : 7.5;
+          this.nextRing = ring.period;
         }
       }
       if (this.ringQueue > 0) {

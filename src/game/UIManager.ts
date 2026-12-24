@@ -1,4 +1,6 @@
 // Pont entre le moteur de jeu et l'interface React : état du HUD (publié ~15 Hz) + réticule piloté directement dans le DOM.
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, type DifficultyId } from "./constants";
+
 export type Screen = "menu" | "playing" | "paused" | "victory" | "defeat";
 export type ToastKind = "info" | "good" | "bad" | "boost" | "biome" | "alert";
 
@@ -24,17 +26,21 @@ export interface EndStats {
 
 export interface HudState {
   screen: Screen;
+  difficulty: DifficultyId;
+  best: number;
   santaHp: number;
+  santaMaxHp: number;
   hearts: number;
   mana: number;
   boosting: boolean;
   boostLocked: boolean;
   progress: number;
   biome: number;
+  quartier: number;
+  quartierLocked: boolean;
   score: number;
   combo: number;
   speedRatio: number;
-  phase: number;
   time: number;
   locked: boolean;
   muted: boolean;
@@ -54,24 +60,29 @@ export interface UIHandlers {
   pause: () => void;
   menu: () => void;
   mute: () => void;
+  difficulty: (id: DifficultyId) => void;
   touch: (action: TouchAction, pressed: boolean) => void;
 }
 
 export class UIManager {
-  handlers: UIHandlers = { start() {}, restart() {}, resume() {}, pause() {}, menu() {}, mute() {}, touch() {} };
+  handlers: UIHandlers = { start() {}, restart() {}, resume() {}, pause() {}, menu() {}, mute() {}, difficulty() {}, touch() {} };
   private draft: HudState = {
     screen: "menu",
-    santaHp: 100,
+    difficulty: DEFAULT_DIFFICULTY,
+    best: 0,
+    santaHp: DIFFICULTIES[DEFAULT_DIFFICULTY].maxHp,
+    santaMaxHp: DIFFICULTIES[DEFAULT_DIFFICULTY].maxHp,
     hearts: 3,
     mana: 100,
     boosting: false,
     boostLocked: false,
     progress: 0,
     biome: 0,
+    quartier: 0,
+    quartierLocked: false,
     score: 0,
     combo: 0,
     speedRatio: 1,
-    phase: 1,
     time: 0,
     locked: false,
     muted: false,
@@ -145,6 +156,11 @@ export class UIManager {
   }
   setMuted(m: boolean) {
     this.draft.muted = m;
+    this.flush();
+  }
+  setMenuMeta(difficulty: DifficultyId, best: number) {
+    this.draft.difficulty = difficulty;
+    this.draft.best = best;
     this.flush();
   }
 

@@ -285,8 +285,7 @@ export class ProjectileManager {
         const d = pos.distanceTo(c.santa.hitCenter);
         if (d < c.santa.hitRadius + 0.5) {
           dead = true;
-          c.santa.hit();
-          this.ev.onSpellHitSanta(pos.clone());
+          if (c.santa.hit()) this.ev.onSpellHitSanta(pos.clone());
         }
       }
       if (!dead) {

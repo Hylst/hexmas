@@ -1,5 +1,5 @@
 import { useCallback, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { BIOMES, MAX_HEARTS } from "../game/constants";
+import { BIOMES, DIFFICULTIES, DIFFICULTY_ORDER, MAX_HEARTS, QUARTIERS } from "../game/constants";
 import type { HudState, TouchAction, UIManager } from "../game/UIManager";
 
 const fmtTime = (s: number) => {
@@ -104,7 +104,8 @@ export function Hud({ ui, hud }: { ui: UIManager; hud: HudState }) {
   );
   const C = 2 * Math.PI * 40;
   const mana = Math.max(0, Math.min(100, hud.mana));
-  const hpLow = hud.santaHp <= 25;
+  const hpPct = Math.max(0, Math.min(100, (hud.santaHp / hud.santaMaxHp) * 100));
+  const hpLow = hpPct <= 25;
   return (
     <div className={`hx-hud ${hud.boosting ? "boosting" : ""}`}>
       {hud.boosting && <div className="hx-speedlines" />}
@@ -113,19 +114,36 @@ export function Hud({ ui, hud }: { ui: UIManager; hud: HudState }) {
       {hud.healId > 0 && <div key={`g${hud.healId}`} className="hx-flash heal" />}
 
       {/* barre de bouclier du Père Noël */}
-      <div className={`hx-boss ${hpLow ? "low" : ""}`}>
+      <div className={`hx-boss ${hpLow ? "low" : ""} ${hud.quartierLocked ? "locked" : ""}`}>
         <SleighIcon className="hx-boss-icon" />
         <div className="hx-boss-col">
           <div className="hx-boss-label">
             <span>Bouclier de Noël</span>
-            <b>{Math.ceil(hud.santaHp)}</b>
+            <b>
+              {Math.ceil(hud.santaHp)} / {hud.santaMaxHp}
+            </b>
           </div>
-          <div className="hx-boss-bar">
-            <div className="hx-boss-fill" style={{ width: `${hud.santaHp}%` }} />
-            <span className="hx-tick" style={{ left: "50%" }} />
-            <span className="hx-tick" style={{ left: "25%" }} />
+          <div
+            className="hx-boss-bar"
+            role="progressbar"
+            aria-label="Bouclier de Noël"
+            aria-valuemin={0}
+            aria-valuemax={hud.santaMaxHp}
+            aria-valuenow={Math.ceil(hud.santaHp)}
+          >
+            {[0, 1, 2, 3].map((index) => {
+              const seg = Math.max(0, Math.min(1, (hpPct - index * 25) / 25));
+              return (
+                <div key={index} className="hx-boss-seg">
+                  <div className="hx-boss-fill" style={{ width: `${seg * 100}%` }} />
+                </div>
+              );
+            })}
           </div>
-          <div className="hx-boss-phase">{hud.phase === 1 ? "Phase 1 · Cadeaux piégés" : hud.phase === 2 ? "Phase 2 · Ondes de glace" : "Phase 3 · Tempête de clochettes"}</div>
+          <div className="hx-boss-phase">
+            Quartier {hud.quartier + 1} · {QUARTIERS[hud.quartier]?.attackLabel ?? ""}
+            {hud.quartierLocked ? " · verrouillé" : ""}
+          </div>
         </div>
       </div>
 
@@ -231,7 +249,7 @@ function KeyCap({ children }: { children: ReactNode }) {
   return <kbd className="hx-key">{children}</kbd>;
 }
 
-export function MainMenu({ ui, best }: { ui: UIManager; best: number }) {
+export function MainMenu({ ui, hud }: { ui: UIManager; hud: HudState }) {
   return (
     <div className="hx-menu">
       <div className="hx-menu-inner">
@@ -240,6 +258,24 @@ export function MainMenu({ ui, best }: { ui: UIManager; best: number }) {
           <h1 className="hx-title">HEXMAS</h1>
         </div>
         <p className="hx-sub">Gâchez la tournée du Père Noël</p>
+
+        <fieldset className="hx-diff">
+          <legend>Difficulté</legend>
+          <div className="hx-diff-row">
+            {DIFFICULTY_ORDER.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`hx-diff-btn ${hud.difficulty === id ? "on" : ""}`}
+                aria-pressed={hud.difficulty === id}
+                onClick={() => ui.handlers.difficulty(id)}
+              >
+                {DIFFICULTIES[id].label}
+              </button>
+            ))}
+          </div>
+          <p className="hx-diff-desc">{DIFFICULTIES[hud.difficulty].description}</p>
+        </fieldset>
 
         <div className="hx-cards">
           <div className="hx-card">
@@ -301,18 +337,19 @@ export function MainMenu({ ui, best }: { ui: UIManager; best: number }) {
           Créé par Geoffroy Streit (Hylst), avec l'aide d'une IA. Graphismes et sons générés par IA.
           Prototype 100 % vibe codé.
         </p>
-        {best > 0 && <p className="hx-best">Record : {best.toLocaleString("fr-FR")}</p>}
+        {hud.best > 0 && <p className="hx-best">Record : {hud.best.toLocaleString("fr-FR")}</p>}
       </div>
     </div>
   );
 }
 
-export function PauseMenu({ ui }: { ui: UIManager }) {
+export function PauseMenu({ ui, hud }: { ui: UIManager; hud: HudState }) {
   return (
     <div className="hx-overlay">
       <div className="hx-panel">
         <h2 className="hx-h2">PAUSE</h2>
         <p className="hx-panel-sub">La tournée du Père Noël attend…</p>
+        <p className="hx-panel-meta">Difficulté : {DIFFICULTIES[hud.difficulty].label}</p>
         <div className="hx-btnrow">
           <button className="hx-btn small" onClick={() => ui.handlers.resume()} autoFocus>
             <span>Reprendre</span>
@@ -367,6 +404,9 @@ export function EndScreen({ ui, hud }: { ui: UIManager; hud: HudState }) {
           </span>
           <span>
             Cœurs <b>{s.hearts}</b>
+          </span>
+          <span>
+            Difficulté <b>{DIFFICULTIES[hud.difficulty].label}</b>
           </span>
         </div>
         {s.newBest ? <p className="hx-newbest">★ Nouveau record ! ★</p> : <p className="hx-best">Record : {s.best.toLocaleString("fr-FR")}</p>}

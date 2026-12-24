@@ -8,8 +8,26 @@ type DebugState = {
   hp: number;
   hearts: number;
   shots: number;
+  hitCount: number;
   muted: boolean;
+  difficulty: string;
+  maxHp: number;
+  hpFloor: number;
+  quartier: number;
+  score: number;
 };
+
+type DebugApi = {
+  debug: DebugState;
+  debugHit: () => boolean;
+  debugJump: (progress: number) => void;
+};
+
+declare global {
+  interface Window {
+    __hexmas?: DebugApi;
+  }
+}
 
 async function trackErrors(page: import("@playwright/test").Page) {
   const errors: string[] = [];
@@ -134,4 +152,111 @@ test("mobile 320 x 568 : menu et partie sans debordement horizontal", async ({ b
   expect(tracker.errors).toEqual([]);
   expect(tracker.external).toEqual([]);
   await context.close();
+});
+
+test("difficulte choisie, persistee et record par difficulte", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  const tracker = await trackErrors(page);
+  await page.goto("./?debug");
+  await expect(page.getByRole("button", { name: "Sorcière" })).toHaveAttribute("aria-pressed", "true");
+  const boxes = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>(".hx-diff-btn")).map((button) => {
+      const rect = button.getBoundingClientRect();
+      return { name: button.textContent?.trim() ?? "", width: rect.width, height: rect.height };
+    }),
+  );
+  expect(boxes).toHaveLength(3);
+  for (const box of boxes) {
+    expect(box.width, `${box.name} largeur`).toBeGreaterThanOrEqual(44);
+    expect(box.height, `${box.name} hauteur`).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole("button", { name: "Lutin" }).tap();
+  await expect(page.getByRole("button", { name: "Lutin" })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hexmas-v2") ?? "{}").difficulte))
+    .toBe("lutin");
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.difficulty)).toBe("lutin");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("hexmas-v2") ?? "{}");
+    state.records.lutin = 4200;
+    localStorage.setItem("hexmas-v2", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Lutin" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.locator(".hx-best").innerText()).toMatch(/4\s?200/);
+  await page.getByRole("button", { name: "Tempête" }).tap();
+  await expect(page.locator(".hx-best")).toHaveCount(0);
+  await page.getByRole("button", { name: "Lutin" }).tap();
+  await expect.poll(() => page.locator(".hx-best").innerText()).toMatch(/4\s?200/);
+  await page.getByRole("button", { name: "ENVOLER" }).tap();
+  await page.waitForFunction(() => window.__hexmas?.debug.state === "playing");
+  const start = await page.evaluate(() => window.__hexmas?.debug);
+  expect(start?.difficulty).toBe("lutin");
+  expect(start?.maxHp).toBe(300);
+  expect(start?.hp).toBe(300);
+  expect(start?.hpFloor).toBe(225);
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+  await context.close();
+});
+
+test("plancher de la ville, deblocage en foret et victoire au lac", async ({ page }) => {
+  const tracker = await trackErrors(page);
+  await page.goto("./?debug");
+  await page.getByRole("button", { name: "ENVOLER" }).click();
+  await page.waitForFunction(() => window.__hexmas?.debug.state === "playing");
+  const city = await page.evaluate(() => {
+    const api = window.__hexmas!;
+    for (let i = 0; i < 40; i++) api.debugHit();
+    return api.debug;
+  });
+  expect(city.hp).toBe(300);
+  expect(city.hpFloor).toBe(300);
+  expect(city.quartier).toBe(0);
+  expect(city.score).toBe(0);
+  expect(city.hitCount).toBe(0);
+  expect(city.state).toBe("playing");
+  const blockedToast = page.locator(".hx-toast", { hasText: "Le traîneau file vers la forêt" });
+  await expect(blockedToast).toHaveCount(1);
+  await page.evaluate(() => {
+    const api = window.__hexmas!;
+    api.debugHit();
+    api.debugHit();
+  });
+  await expect(page.locator(".hx-toast", { hasText: "Le traîneau file vers la forêt" })).toHaveCount(1);
+  await page.evaluate(() => window.__hexmas?.debugJump(0.51));
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.quartier)).toBe(2);
+  const mountain = await page.evaluate(() => {
+    const api = window.__hexmas!;
+    const floor = api.debug.hpFloor;
+    for (let i = 0; i < 40; i++) api.debugHit();
+    return { floor, ...api.debug };
+  });
+  expect(mountain.floor).toBe(100);
+  expect(mountain.hp).toBe(100);
+  expect(mountain.state).not.toBe("victory");
+  await page.evaluate(() => window.__hexmas?.debugJump(0.76));
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.quartier)).toBe(3);
+  await page.evaluate(() => {
+    const api = window.__hexmas!;
+    for (let i = 0; i < 25; i++) api.debugHit();
+  });
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.state), { timeout: 15_000 }).toBe("victory");
+  expect(tracker.errors).toEqual([]);
+  expect(tracker.external).toEqual([]);
+});
+
+test("l'aube fait echapper le traineau", async ({ page }) => {
+  await page.goto("./?debug");
+  await page.getByRole("button", { name: "ENVOLER" }).click();
+  await page.waitForFunction(() => window.__hexmas?.debug.state === "playing");
+  await page.evaluate(() => window.__hexmas?.debugJump(0.9999));
+  await expect.poll(() => page.evaluate(() => window.__hexmas?.debug.state), { timeout: 10_000 }).toBe("defeat");
 });
