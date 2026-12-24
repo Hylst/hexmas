@@ -1,3 +1,11 @@
+## PWA et confort mobile 1.1.0 (24/12/2026)
+
+- [x] Manifeste PWA, icones 192/512/maskable et metadonnees iOS/Android.
+- [x] Service worker genere au build, precache du jeu, cache versionne et purge des anciens caches.
+- [x] Test Playwright du rechargement hors ligne et matrice mobile, paysage et bureau.
+- [x] Zones sures et unites dynamiques sur six commandes tactiles, HUD et panneau de lancement, liberation sur `pointercancel`.
+- [ ] Validation sur smartphone Android reel (installation PWA, mode avion, rotation, tactile).
+
 # Todo Hexmas
 
 ## Intégration terminée

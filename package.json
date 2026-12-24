@@ -1,13 +1,13 @@
 {
   "name": "hexmas",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hexmas : action-arcade 3D au balai, quatre biomes et un Pere Noel a rattraper.",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-sw.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -16,6 +16,8 @@ ondes de glace, ramasse des anneaux de mana et des potions vertes.
 
 ## Stack technique
 
+- Le jeu est installable comme PWA et se relance hors ligne apres une premiere visite.
+
 - React 19 + TypeScript 5.9 + Tailwind CSS 4
 - Vite 7 + vite-plugin-singlefile
 - Three.js pour la 3D, Web Audio pour les sons synthétisés

@@ -21,6 +21,13 @@ boost magique consomme du mana.
 | Pause | P ou Échap | Bouton Pause |
 | Son | M | Bouton Son |
 
+## PWA et hors ligne
+
+- `public/manifest.webmanifest` : nom, icones 192, 512 et maskable, mode autonome.
+- `scripts/build-sw.mjs` : genere `dist/sw.js` apres le build avec un cache versionne par hash du contenu.
+- Le service worker precache le jeu complet ; apres une premiere visite en ligne, le jeu se relance hors ligne.
+- `src/pwa.ts` enregistre le service worker en production, sans bloquer le demarrage.
+
 ## Commandes
 
 ```bash
