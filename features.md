@@ -7,7 +7,7 @@
 - ✅ Trois difficultés au menu, persistées dans `hexmas-v2` : Lutin, Sorcière et Tempête
 - ✅ Records séparés par difficulté et migration douce de `hexmas-best-score`
 - ✅ HUD segmenté en quatre quartiers avec état verrouillé et retour au tir bloqué
-- ✅ 22 tests Vitest et 9 E2E Playwright (sélection persistée, plancher et déblocage, victoire au lac, aube, hors ligne, responsive)
+- ✅ 22 tests Vitest et 10 E2E Playwright (sélection persistée, plancher et déblocage, victoire au lac, aube, toast lisible en 320 x 568, hors ligne, responsive)
 
 ## Version 1.1.0
 

@@ -6,8 +6,8 @@
 - Attaques par quartier : cadeaux piégés, cadeaux plus rapides et esquive en forêt, ondes de glace à la montagne, tempête de trois anneaux au lac.
 - Trois difficultés au menu : Lutin (300 PV), Sorcière (400 PV) et Tempête (520 PV), avec cadence, esquive et record propres.
 - Sauvegarde versionnée `hexmas-v2` avec migration de `hexmas-best-score` vers le record Sorcière, lecture tolérante aux données abîmées.
-- HUD à quatre segments, quartier et attaque affichés, état verrouillé et toast unique quand un tir est absorbé au plancher ; difficulté visible en pause et en fin de partie.
-- Tests : 22 tests Vitest et 9 E2E Playwright, dont sélection de difficulté persistée, plancher et déblocage en forêt, victoire au lac, aube et hors ligne.
+- HUD à quatre segments, quartier et attaque affichés, état verrouillé et toast unique quand un tir est absorbé au plancher, lisible et sans débordement en 320 x 568 ; difficulté visible en pause et en fin de partie.
+- Tests : 22 tests Vitest et 10 E2E Playwright, dont sélection de difficulté persistée, plancher et déblocage en forêt, victoire au lac, aube, toast de blocage en 320 x 568 et hors ligne.
 
 ## 1.1.0 (24/12/2026)
 

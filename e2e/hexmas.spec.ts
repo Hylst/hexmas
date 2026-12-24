@@ -255,6 +255,42 @@ test("plancher de la ville, deblocage en foret et victoire au lac", async ({ pag
   expect(tracker.external).toEqual([]);
 });
 
+test("mobile 320 x 568 : toast de blocage lisible et dans l ecran", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await page.goto("./?debug");
+  await page.getByRole("button", { name: "ENVOLER" }).tap();
+  await page.waitForFunction(() => window.__hexmas?.debug.state === "playing");
+  await page.evaluate(() => {
+    const api = window.__hexmas!;
+    for (let i = 0; i < 40; i++) api.debugHit();
+  });
+  const toast = page.locator(".hx-toast", { hasText: "Le traîneau file vers la forêt" });
+  await expect(toast).toBeVisible();
+  const metrics = await toast.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      left: rect.left,
+      right: rect.right,
+      width: rect.width,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      whiteSpace: getComputedStyle(element).whiteSpace,
+    };
+  });
+  expect(metrics.left).toBeGreaterThanOrEqual(-1);
+  expect(metrics.right).toBeLessThanOrEqual(321);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.whiteSpace).not.toBe("nowrap");
+  await context.close();
+});
+
 test("l'aube fait echapper le traineau", async ({ page }) => {
   await page.goto("./?debug");
   await page.getByRole("button", { name: "ENVOLER" }).click();
