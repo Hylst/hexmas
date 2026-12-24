@@ -6,10 +6,18 @@ Joue sur : [games.hylst.fr/hexmas/](https://games.hylst.fr/hexmas/)
 
 ## Comment jouer
 
-Gâchez la tournée du Père Noël : rattrapez le traîneau, esquivez les
-cadeaux piégés, les ondes de glace et la tempête de clochettes. Les
-anneaux d'ombre rendent du mana, les fioles vertes rendent un cœur, le
-boost magique consomme du mana.
+Gâchez la tournée du Père Noël : rattrapez le traîneau à travers quatre
+quartiers, de la ville endormie au lac gelé. Le traîneau est protégé par
+quartier : impossible de le faire tomber avant le lac, et l'aube le sauve
+si la poursuite dure trop longtemps. Chaque quartier durcit ses attaques,
+des cadeaux piégés en ville à la tempête de clochettes au lac, en passant
+par les ondes de glace à la montagne. Les anneaux d'ombre rendent du mana,
+les fioles vertes rendent un cœur, le boost magique consomme du mana.
+
+Trois difficultés se choisissent au menu et se gardent en mémoire : Lutin
+(300 PV, cadeaux espacés, esquive molle), Sorcière (400 PV, la référence)
+et Tempête (520 PV, cadeaux rapides, esquive vive). Chaque difficulté a son
+propre record.
 
 ## Contrôles
 

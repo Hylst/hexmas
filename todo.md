@@ -1,10 +1,19 @@
+## Quatre quartiers et difficultes 1.2.0 (24/12/2026)
+
+- [x] Quatre quartiers avec plancher de PV : 75 % en ville, 50 % en foret, 25 % en montagne, 0 % au lac.
+- [x] Attaques par quartier : cadeaux, esquive en foret, ondes de glace, tempete de clochettes.
+- [x] Trois difficultes Lutin, Sorciere et Tempete, persistees et avec records separes.
+- [x] Sauvegarde `hexmas-v2` et migration de `hexmas-best-score`.
+- [x] HUD segmente, etat verrouille, pause et fin avec difficulte.
+- [x] Tests Vitest et Playwright mis a jour (plancher, deblocage, victoire au lac, aube, selection persistee).
+
 ## PWA et confort mobile 1.1.0 (24/12/2026)
 
 - [x] Manifeste PWA, icones 192/512/maskable et metadonnees iOS/Android.
 - [x] Service worker genere au build, precache du jeu, cache versionne et purge des anciens caches.
 - [x] Test Playwright du rechargement hors ligne et matrice mobile, paysage et bureau.
 - [x] Zones sures et unites dynamiques sur six commandes tactiles, HUD et panneau de lancement, liberation sur `pointercancel`.
-- [ ] Validation sur smartphone Android reel (installation PWA, mode avion, rotation, tactile).
+- [x] Validation sur smartphone Android reel : installation PWA de Hexmas confirmee, mode avion, rotation et tactile verifies le 24/12/2026.
 
 # Todo Hexmas
 
@@ -22,5 +31,7 @@
 ## Améliorations futures
 
 - [ ] Mode sans fin
+- [ ] Mode Escale éclair sur un seul biome
 - [ ] Écoute humaine des sons synthétisés
-- [ ] Vérification sur un appareil iOS et Android réel
+- [x] Vérification sur un appareil Android réel le 24/12/2026 (installation PWA Hexmas, mode avion, rotation, tactile)
+- [ ] Vérification sur un appareil iOS réel

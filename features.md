@@ -1,5 +1,14 @@
 # Fonctionnalités de Hexmas
 
+## Version 1.2.0
+
+- ✅ Quatre quartiers liés aux biomes avec plancher de PV : le traîneau ne tombe qu'au lac gelé
+- ✅ Pression par quartier : cadeaux piégés en ville, esquive en forêt, ondes de glace à la montagne, tempête de clochettes au lac
+- ✅ Trois difficultés au menu, persistées dans `hexmas-v2` : Lutin, Sorcière et Tempête
+- ✅ Records séparés par difficulté et migration douce de `hexmas-best-score`
+- ✅ HUD segmenté en quatre quartiers avec état verrouillé et retour au tir bloqué
+- ✅ 22 tests Vitest et 9 E2E Playwright (sélection persistée, plancher et déblocage, victoire au lac, aube, hors ligne, responsive)
+
 ## Version 1.1.0
 
 - ✅ PWA installable : manifeste, icones 192/512/maskable, service worker avec precache du jeu et hors ligne apres la premiere visite
@@ -22,4 +31,4 @@
 ## Pistes
 
 - [ ] Mode sans fin et classement local des parcours
-- [ ] Variantes de difficulté
+- [ ] Mode Escale éclair sur un seul biome

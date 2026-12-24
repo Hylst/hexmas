@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (24/12/2026)
+
+- Quatre quartiers liés aux biomes : plancher de PV à 75 %, 50 %, 25 % puis 0 % au lac, le traîneau ne tombe plus en ville.
+- Attaques par quartier : cadeaux piégés, cadeaux plus rapides et esquive en forêt, ondes de glace à la montagne, tempête de trois anneaux au lac.
+- Trois difficultés au menu : Lutin (300 PV), Sorcière (400 PV) et Tempête (520 PV), avec cadence, esquive et record propres.
+- Sauvegarde versionnée `hexmas-v2` avec migration de `hexmas-best-score` vers le record Sorcière, lecture tolérante aux données abîmées.
+- HUD à quatre segments, quartier et attaque affichés, état verrouillé et toast unique quand un tir est absorbé au plancher ; difficulté visible en pause et en fin de partie.
+- Tests : 22 tests Vitest et 9 E2E Playwright, dont sélection de difficulté persistée, plancher et déblocage en forêt, victoire au lac, aube et hors ligne.
+
 ## 1.1.0 (24/12/2026)
 
 - PWA installable et hors ligne : manifeste, icones 192, 512 et maskable, service worker genere au build qui precache le HTML, les icones, les polices et les ressources locales du jeu ; cache versionne par hash et purge des anciens caches a l'activation.
